@@ -1479,8 +1479,8 @@ function render(){
 }
 function sizes(){const r=document.documentElement.style;r.setProperty('--hd-h',$('hd').offsetHeight+'px');r.setProperty('--mc-h',$('mcard').offsetHeight+'px')}
 function renderHead(){
-  $('locl').textContent=S.loc?S.loc.label:'場所を選ぶ';
-  $('locs').textContent=S.loc?(S.loc.mode==='geo'?'現在地の近く':'この場所の近く'):'探す場所';
+  $('locl').textContent=S.loc?(S.loc.mode==='geo'?'現在地の近く':S.loc.label+'の近く'):'場所を選ぶ';
+  $('locs').textContent='探す場所';
   const base=baseTime();
   $('durb').innerHTML=`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>${S.st==='now'?'今すぐ':esc(clock(base))+'入店'}・${esc(durText(base).replace('（自動）',''))}`;
   const allC=S.cats.length===Object.keys(CATS).length;
