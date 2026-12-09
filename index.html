@@ -1695,7 +1695,7 @@ window.__mapReady=()=>{try{initMap()}catch(e){mapFail()}};window.__mapFail=()=>m
 function mapFail(){document.body.classList.add('nomap');$('mapnote').hidden=false;snap(2,1)}
 function initMap(){
   map=L.map('map',{zoomControl:false}).setView([35.681,139.767],13);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).on('tileerror',()=>{if(++te>=6&&!tl)mapFail()}).on('tileload',()=>{if(!tl){tl=1;document.body.classList.remove('nomap');$('mapnote').hidden=true}}).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).on('tileerror',()=>{if(++te>=6&&!tl)mapFail()}).on('tileload',()=>{if(!tl){tl=1;document.body.classList.remove('nomap');$('mapnote').hidden=true}}).addTo(map);
   layer=L.layerGroup().addTo(map);
   map.on('dragstart',()=>{S.user=1});
   map.on('moveend',()=>{if(!S.searched||S.busy||!S.user)return;const c=map.getCenter();$('here').classList.toggle('show',dist(S.searched,{lat:c.lat,lon:c.lng})>+$('rad').value*.5)});
