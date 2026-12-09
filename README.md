@@ -2,6 +2,6 @@
 
 現在地から今すぐ入れるネットカフェ・個室ビデオ・コワーキング・テレワークブースを、営業状況と滞在料金の目安で比べて徒歩ルートを開くスマホ向けWebアプリ。
 
-- 店舗・営業時間：OpenStreetMap（© OpenStreetMap contributors、Overpass API）
+- 店舗・営業時間：OpenStreetMap（© OpenStreetMap contributors、ODbL）。全国分を `data/stores.json` に同梱（定期更新）。同梱データを読めない時だけ Overpass API に直接問い合わせる
 - 地名検索：Nominatim
 - 料金はチェーン標準の目安からの推定で、実際の料金ではありません。空席は確認できません。
