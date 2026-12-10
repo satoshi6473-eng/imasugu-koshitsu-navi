@@ -1402,7 +1402,8 @@ function classify(el){
   let k=null;for(const [re,key] of CHAINS)if(re.test(name)||re.test(t.brand||'')){k=key;break}
   if(!k){if(a==='coworking_space'||t.office==='coworking'||/コワーキング|coworking/i.test(name))k='cowork';else if(t.shop==='video'||a==='video')k='video';else k='netgen'}
   const addr=[t['addr:province'],t['addr:city'],t['addr:quarter'],t['addr:neighbourhood'],t['addr:block_number'],t['addr:housenumber']].filter(Boolean).join('');
-  return {id:el.type+el.id,name,lat,lon,k,shower:t.shower==='yes',ohs:t.opening_hours||'',web:t.website||t['contact:website']||'',tel:t.phone||t['contact:phone']||'',addr};
+  const nm=t['x:area']?name+'（'+t['x:area']+'付近）':name;
+  return {id:el.type+el.id,name:nm,lat,lon,k,shower:t.shower==='yes',ohs:t.opening_hours||'',web:t.website||t['contact:website']||'',tel:t.phone||t['contact:phone']||'',addr};
 }
 function hydrate(x){const f={...BASE[x.k].f};if(x.shower)f.shower=1;return {...x,f,oh:parseOH(x.ohs)}}
 async function fetchJSON(url,opt,ms){const c=new AbortController(),tm=setTimeout(()=>c.abort(),ms);try{const r=await fetch(url,{...opt,signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(tm)}}
