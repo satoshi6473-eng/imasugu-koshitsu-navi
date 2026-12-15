@@ -1247,6 +1247,15 @@ body:not(.mapmode):has(#cmpbar:not([hidden])) .main {
 .sub-h.rate-heading{display:flex;flex-direction:column;gap:3px}
 .rate-heading-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 @media (forced-colors:active){.rate-badge,.rate-badge.is-official{border-color:CanvasText}}
+
+/* 深夜・片手での可読性（2026-12-15 レビュー反映） */
+.c-feats li{font-size:.8125rem;color:var(--ink)}
+.c-feats li.need{background:transparent;box-shadow:inset 0 0 0 1px var(--warn);color:var(--warn);font-weight:700}
+.rate-badge{font-size:.75rem}
+.rate-meta{font-size:.8125rem;color:var(--ink)}
+.rate-pv{display:block;font-size:.8125rem;font-weight:700;color:var(--ink)}
+.cat{font-size:.75rem}
+.c-acts{gap:10px}
 </style>
 </head>
 <body>
@@ -1307,7 +1316,7 @@ body:not(.mapmode):has(#cmpbar:not([hidden])) .main {
 <div class="ov" id="ovf" role="dialog" aria-modal="true" aria-labelledby="ftt"><div class="pane">
   <div class="ph"><h2 id="ftt">絞り込み</h2><button class="x" data-close type="button" aria-label="閉じる">×</button></div>
   <div class="pbody"><h3>営業</h3><div class="opts"><button type="button" data-oo></button></div>
-  <h3>設備</h3><div class="opts" id="fq"></div><p class="note">チェーン標準の設備です。「一部」は、この店にあるか未確認です。</p>
+  <h3>設備</h3><div class="opts" id="fq"></div><p class="note">チェーン標準の設備です。「店による」は、この店にあるか未確認です。</p>
   <h3>予算の上限</h3><div class="opts" id="fmax"></div></div>
   <div class="pf"><button class="ghost" id="freset" type="button">条件をリセット</button><button class="apply" id="fapply" type="button"></button></div>
 </div></div>
@@ -1319,7 +1328,7 @@ body:not(.mapmode):has(#cmpbar:not([hidden])) .main {
   <div class="ph"><h2 id="stt">設定</h2><button class="x" data-close type="button" aria-label="閉じる">×</button></div>
   <div class="pbody">
   <label class="fld">探す範囲<select id="rad"><option value="800">800m（徒歩10分）</option><option value="1500" selected>1.5km（徒歩20分）</option><option value="3000">3km</option><option value="5000">5km</option></select></label>
-  <label class="fld">徒歩1分の価値（円）<input type="number" id="tpm" inputmode="numeric" min="0" step="5" value="15"><small>「おすすめ」は 料金＋往復の移動分×この金額 が小さい順。急ぐ日は大きくすると近い店が上がります。</small></label>
+  <label class="fld">徒歩1分の価値（円）<input type="number" id="tpm" inputmode="numeric" min="0" step="5" value="15"><small>「おすすめ」は 料金＋移動分×この金額（目安料金の店は不確かさを加算）が小さい順。急ぐ日は大きくすると近い店が上がります。</small></label>
   <details><summary>チェーン別の料金目安を編集</summary>
    <p class="note">税込・一般席・都市部の目安です。行く店の料金表に合わせて直すと計算に反映され、この端末に保存されます。</p>
    <div class="scroll"><table class="pt" id="pt"></table></div>
@@ -1363,12 +1372,15 @@ const isWE=d=>{const w=d.getDay();return w===0||w===6||HOL.has(ymd(d))};
 /* 金曜・祝前日の18時以降も土日祝料金（公式の注記「金・祝前日PM6:00〜」がある店）*/
 const isWEx=(d,fri)=>{if(isWE(d))return true;if(!fri||d.getHours()<18)return false;const n=new Date(d);n.setDate(n.getDate()+1);return d.getDay()===5||HOL.has(ymd(n))};
 const SEAT={booth:'ブース席',private:'鍵付完全個室',open:'飲み放題カフェ（仕切りなし）'};
+const SEATX={dice:{private:'完全個室・VIP',open:'ラウンジ（仕切りなし）'}};
+const OFFN={kaikatsu:'快活CLUB',dice:'DiCE'};
+const seatN=(x,k)=>(SEATX[x.off]||{})[k]||SEAT[k];
 /* 店ごとの公式料金（快活CLUB公式サイトの料金表）。席は「鍵付個室」条件なら鍵付完全個室、それ以外はブース席→鍵付→仕切りなし席の順 */
 function storeP(x,entry){
   const b=P(x.k);if(!x.px)return b;
   const s=x.px.s,order=S.req.includes('key')?['private','booth','open']:['booth','private','open'],seat=order.find(k=>s[k]);
   const we=isWEx(entry,x.px.fri),t=s[seat][we?'we':'wd']||s[seat].wd,nf=x.px.nf,nt=x.px.nt;
-  return {...b,b:t.b,e:t.e,bt:x.px.bt,p:t.p,nt:null,nts:nf==null?[]:t.n.map(([h,y])=>({h,p:y,from:nf,to:nt})),off:1,fri:!!x.px.fri,ocr:!!x.px.o,wu:!!x.px.wu,seat,seatN:SEAT[seat],we,all:s};
+  return {...b,b:t.b,e:t.e,bt:x.px.bt,p:t.p,nt:null,nts:nf==null?[]:t.n.map(([h,y])=>({h,p:y,from:nf,to:nt})),off:1,fri:!!x.px.fri,ocr:!!x.px.o,wu:!!x.px.wu,seat,seatN:seatN(x,seat),we,all:s};
 }
 const P=k=>{const o=S.ov[k]||{},b=BASE[k];return {...b,...o,p:b.p.map((x,i)=>[x[0],o['p'+i]??x[1]]),nt:b.nt&&{...b.nt,p:o.nt??b.nt.p}}};
 
@@ -1418,12 +1430,15 @@ const dist=(a,b)=>{const r=Math.PI/180,x=Math.sin((b.lat-a.lat)*r/2)**2+Math.cos
 /* 店舗判定：施設タグが合う店、または施設タグがなく店名がはっきり業態を示す店だけ。
    「パラダイス」⊃ダイス、「金太郎鮨」⊃金太郎のような誤マッチを入れない */
 const STRONG=/快活CLUB|快活クラブ|自遊空間|メディアカフェ ?ポパイ|ネットカフェ|ネカフェ|まんが喫茶|漫画喫茶|マンガ喫茶|コミックバスター|個室ビデオ|個室DVD|ビデオボックス|DVD鑑賞|STATION ?BOOTH|STATION ?DESK|テレキューブ|ExBooth|コワーキング|coworking/i;
+const VIDRX=/個室|ビデオボックス|ビデオBOX|DVD鑑賞|鑑賞|試写|金太郎|花太郎|宝島 ?24|ビデオ ?ショップ ?宝島/i;
 const OTHER=['amenity','shop','leisure','tourism','healthcare','craft','office','club','sport','public_transport','railway','highway','landuse','natural','historic','man_made'];
 function classify(el){
   const t=el.tags||{},name=t.name||t['name:ja']||t.brand||'',lat=el.lat??el.center?.lat,lon=el.lon??el.center?.lon;
   if(lat==null||!name||[...name].length<2)return null;
-  if(t.shop&&t.shop!=='video'&&!STRONG.test(name))return null;
-  const a=t.amenity,fit=a==='internet_cafe'||a==='coworking_space'||t.office==='coworking'||t.shop==='video'||a==='video';
+  /* OSMの shop=video は多くがレンタル店（ゲオ・TSUTAYA等）。個室で鑑賞できる店名のものだけ個室ビデオとして扱う */
+  const a=t.amenity,vid=(t.shop==='video'||a==='video')&&VIDRX.test(name+' '+(t.brand||'')),fit=a==='internet_cafe'||a==='coworking_space'||t.office==='coworking'||vid;
+  if((t.shop==='video'||a==='video')&&!vid&&!STRONG.test(name))return null;
+  if(t.shop&&!(t.shop==='video'&&vid)&&!STRONG.test(name))return null;
   const strongOK=STRONG.test(name)&&(a==='cafe'||a==='internet_cafe'||!OTHER.some(k=>t[k]&&t[k]!=='yes'));
   const chainCafe=a==='cafe'&&/快活|自遊空間|ポパイ|DiCE|(?<!パラ)ダイス|亜熱帯|マンボー|ゲラゲラ|アプレシオ|サイバック|コミック/i.test(name);
   if(!fit&&!strongOK&&!chainCafe)return null;
@@ -1473,10 +1488,11 @@ function done(loc){S.busy=0;clearInterval(tick);S.searched={...loc};$('here').hi
 function compute(){
   const base=baseTime(),nowMode=S.st==='now',tpm=+$('tpm').value||0,max=S.max===''?Infinity:+S.max;
   const all=S.items.map(x=>{const d=dist(S.loc,x),far=d>2500,w=far?Math.round(10+d*1.3/1000*2):Math.max(1,Math.round(d*1.3/80)),entry=nowMode?new Date(+base+w*60e3):base,p=storeP(x,entry),mins=stayMin(entry),fe=fee(p,entry,mins);
+    if(p.off&&p.seat!=='private'&&p.all.private){const t=p.all.private[p.we?'we':'wd']||p.all.private.wd;p.pvFee=fee({...p,b:t.b,e:t.e,p:t.p,nts:p.nts.length?t.n.map(([h,y])=>({h,p:y,from:p.nts[0].from,to:p.nts[0].to})):[]},entry,mins).y}
     let os=ohStatus(x.oh,entry,mins),src='osm';
     if(!os){src=x.oh?.bad?'bad':'none';os=p.h24===1&&!x.oh?{k:'o',t:'24時間（チェーン標準・推定）',ok:1}:p.h24===0&&(entry.getHours()>=22||entry.getHours()<7)&&!x.oh?{k:'c',t:'この時間は閉店の可能性大',ok:0,closed:1}:{k:'u',t:x.oh?.bad?'営業時間 判定不可・要確認':'営業時間不明・要確認',ok:1,unk:1};if(p.h24===1&&!x.oh)src='chain'}
     os.src=src;os.est=src!=='osm';
-    return {...x,cat:p.c,p,fee:fe,d,w,far,os,entry,mins,eff:fe.y+w*2*tpm+(os.ok?0:500)+(os.unk?300:0)+(src==='chain'?60:0)}});
+    return {...x,cat:p.c,p,fee:fe,d,w,far,os,entry,mins,eff:fe.y+w*tpm+(os.ok?0:500)+(os.unk?300:0)+(src==='chain'?60:0)+(p.off?0:Math.round(fe.y*.15))+(x.area?100:0)}});
   const pass=(x,skip)=>(skip==='cat'||S.cats.includes(x.cat))&&(skip==='max'||x.fee.y<=max)&&S.req.every(r=>r===skip||x.f[r])&&(skip==='oo'||!S.openOnly||!x.os.closed);
   const vis=all.filter(x=>pass(x));
   const byEff=[...vis].sort((a,b)=>a.eff-b.eff),t1=byEff.find(x=>!x.os.closed&&x.os.ok&&x.os.src==='osm'),t2=byEff.find(x=>!x.os.closed&&x.os.ok&&x.os.src==='chain');
@@ -1486,20 +1502,21 @@ function compute(){
 }
 
 /* ---------- 表示用ヘルパー ---------- */
-const noTrain=x=>{const h=(x.entry||new Date()).getHours();return h<5||(h===0)};
+const noTrain=x=>{const h=(x.entry||new Date()).getHours();return h>=23||h<5};
 const dirURL=x=>`https://www.google.com/maps/dir/?api=1${S.loc.mode==='geo'?'':`&origin=${S.loc.lat},${S.loc.lon}`}&destination=${x.lat},${x.lon}&travelmode=${x.far?(noTrain(x)?'driving':'transit'):'walking'}`;
-const mv=x=>x.far?`${(x.d/1000).toFixed(1)}km・${noTrain(x)?'タクシー等で':'電車等で約'+x.w+'分'}`:`徒歩${x.w}分・${x.d<1000?Math.round(x.d/10)*10+'m':(x.d/1000).toFixed(1)+'km'}`;
+const mv=x=>x.far?`${(x.d/1000).toFixed(1)}km・${noTrain(x)?'終電後はタクシー等で':'電車等（所要は乗換案内で）'}`:`徒歩${x.w}分・${x.d<1000?Math.round(x.d/10)*10+'m':(x.d/1000).toFixed(1)+'km'}`;
 const rl=x=>x.far?(noTrain(x)?'車ルート':'電車ルート'):'ルート';
 const md=t=>{const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()};
 const ago=t=>{const m=Math.round((Date.now()-t)/60e3);return m<1?'たった今':m<60?m+'分前':clock(new Date(t))};
 const gmaps=()=>`https://www.google.com/maps/search/${encodeURIComponent('ネットカフェ')}/@${S.loc?.lat||35.68},${S.loc?.lon||139.76},15z`;
+const telJa=t=>t.split(/[;,]/)[0].trim().replace(/^\+81[\s-]?/,'0').replace(/\s+/g,'-');
 const telOf=x=>x.tel?x.tel.split(/[;,]/)[0].replace(/[^\d+]/g,''):'';
 const isPC=()=>innerWidth>=900;
 function stShort(os){if(os.closed)return ['c','時間外'];if(os.k==='s')return ['s','まもなく閉店'];if(os.unk)return ['u','営業時間不明'];if(os.src==='chain')return ['e','24時間（推定）'];return ['o','営業中']}
-function featHtml(f,lim){const ks=Object.keys(FEATS).filter(k=>f[k]).sort((a,b)=>(f[a]===1?0:1)-(f[b]===1?0:1));return ks.slice(0,lim||9).map(k=>`<li class="${f[k]==='s'?'part':''}">${FEATS[k]}${f[k]==='s'?'<small>一部</small>':''}</li>`).join('')}
+function featHtml(f,lim){const ks=Object.keys(FEATS).filter(k=>f[k]).sort((a,b)=>(f[a]===1?0:1)-(f[b]===1?0:1));return ks.slice(0,lim||9).map(k=>`<li class="${f[k]==='s'?'part':''}">${FEATS[k]}${f[k]==='s'?'<small>店による</small>':''}</li>`).join('')}
 let R=null;
 const ohJa=s=>/^24\/7$/.test(s.trim())?'24時間営業':s.replace(/Mo-Fr/g,'平日').replace(/Sa,Su,PH|Sa-Su,PH/g,'土日祝').replace(/Sa,Su|Sa-Su/g,'土日').replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH)\b/g,d=>({Mo:'月',Tu:'火',We:'水',Th:'木',Fr:'金',Sa:'土',Su:'日',PH:'祝'})[d]).replace(/(\d{1,2}):(\d{2})/g,(m,h,mi)=>(+h)+':'+mi).replace(/(\d)-(\d)/g,'$1〜$2').replace(/([月火水木金土日祝])-([月火水木金土日祝])/g,'$1〜$2').replace(/\s*;\s*/g,'／').replace(/\boff\b|\bclosed\b/gi,'休み').replace(/,/g,'・').replace(/月〜日/g,'毎日');
-const pk2=x=>R&&x===R.pick?`<p class="note">おすすめの理由：${R.tier===1?'登録された営業時間で滞在中も営業':'24時間チェーン（営業は推定）'}で、料金＋往復の移動時間が最も小さい店です。</p>`:'';
+const pk2=x=>R&&x===R.pick?`<p class="note">おすすめの理由：${R.tier===1?'登録された営業時間で滞在中も営業':'24時間チェーン（営業は推定）'}で、料金＋移動時間が最も小さい店です。${x.p.off?'':'料金は目安です。'}</p>`:'';
 
 /* ---------- 描画 ---------- */
 function render(){
@@ -1530,11 +1547,11 @@ function card(x,o={}){
       <h3 class="c-name">${esc(x.name)}${x.area?`<span class="c-area">所在地の目安：${esc(x.area)}付近（支店名は未登録）</span>`:''}</h3>
       <p class="c-meta">${esc(mv(x))}</p>
     </div>
-    <div class="c-price rate-card"><span class="rate-badge${x.p.off?' is-official':''}">${x.p.off?'公式料金':'目安'}</span><b class="num">${yen(x.fee.y)}</b><small class="rate-meta">${esc(durText(x.entry).replace('（自動）',''))}${x.p.off?'・<wbr>'+esc(x.p.seatN)+'・<wbr>'+(x.p.we?'土日祝':'平日'):x.cat==='net'?'・<wbr>一般席':''}</small></div>
+    <div class="c-price rate-card"><span class="rate-badge${x.p.off?' is-official':''}">${x.p.off?'公式料金':'目安'}</span><b class="num">${yen(x.fee.y)}</b><small class="rate-meta">${esc(durText(x.entry).replace('（自動）',''))}${x.p.off?'・<wbr>'+esc(x.p.seatN)+'・<wbr>'+(x.p.we?'土日祝':'平日'):x.cat==='net'?'・<wbr>一般席':''}</small>${x.p.pvFee?`<small class="rate-pv">${esc(seatN(x,'private'))} ${yen(x.p.pvFee)}</small>`:''}</div>
   </div>
   <p class="c-hours">${esc(x.os.t)}${x.os.close&&!x.os.ok?`<b>${esc(x.os.closeT)}閉店・${esc(durText(x.entry).replace('（自動）',''))}は滞在できません</b>`:''}</p>
   ${o.compact?'<p class="c-trust">空席は未確認です。</p>':''}
-  ${o.compact?'':`<ul class="c-feats">${featHtml(x.f,op?9:3)}</ul>`}
+  ${o.compact?'':`<ul class="c-feats">${x.cat==='net'?'<li class="need">要身分証</li>':''}${featHtml(x.f,op?9:3)}</ul>`}
   <div class="c-acts"><a class="btn ${x.os.closed||(x.os.close&&!x.os.ok)?'btn-sub':'btn-go'}" href="${dirURL(x)}" target="_blank" rel="noopener" aria-label="${esc(x.name)}への${rl(x)}を地図アプリで開く"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12M13 6l6 6-6 6"/></svg>${rl(x)}</a>${tel?`<a class="btn btn-sub" href="tel:${esc(tel)}">電話</a>`:''}${o.compact?`<button class="btn btn-sub" type="button" data-a="openlist">詳細</button>`:`<button class="btn btn-sub" type="button" data-a="open" aria-expanded="${op}">${op?'閉じる':'詳細'}</button>`}</div>
   ${op&&!o.compact?`<div class="c-more">${detail(x,on)}</div>`:''}
   </article>`;
@@ -1542,10 +1559,10 @@ function card(x,o={}){
 function detail(x,on){
   const p=x.p,rows=[['基本'+(p.bt||30)+'分',p.b],['延長10分',p.e],...p.p.map(([h,y])=>[h+'時間パック',y]),...(p.nts||(p.nt?[p.nt]:[])).map(n=>['ナイト'+n.h+'時間（'+n.from+'〜'+n.to+'時入店）',n.p])];
   const site=/^https?:/.test(x.web)?x.web:p.u||'',src={osm:'OpenStreetMapの営業時間',chain:'チェーン標準からの推定',none:'未登録',bad:'判定できない書式'}[x.os.src];
-  return `${pk2(x)}<dl class="kv"><dt>営業時間</dt><dd>${x.ohs?esc(ohJa(x.ohs)):'未登録'}</dd><dt>根拠</dt><dd>${esc(src)}</dd>${p.off?`<dt>店舗情報</dt><dd>快活CLUB公式の店舗一覧</dd>`:''}${x.addr?`<dt>住所</dt><dd>${esc(x.addr)}</dd>`:''}${x.tel?`<dt>電話</dt><dd>${esc(x.tel)}</dd>`:''}</dl>
+  return `${pk2(x)}<dl class="kv"><dt>営業時間</dt><dd>${x.ohs?esc(ohJa(x.ohs)):'未登録'}</dd><dt>根拠</dt><dd>${esc(src)}</dd>${p.off?`<dt>店舗情報</dt><dd>${esc(OFFN[x.off]||'')}公式の店舗一覧</dd>`:''}${x.addr?`<dt>住所</dt><dd>${esc(x.addr)}</dd>`:''}${x.tel?`<dt>電話</dt><dd>${esc(telJa(x.tel))}</dd>`:''}</dl>
   <p class="sub-h rate-heading"><span class="rate-heading-top"><span>料金表</span><span class="rate-badge${p.off?' is-official':''}">${p.off?'公式料金':'目安（推定）'}</span></span><span class="rate-basis">${p.off?`対象：${esc(p.seatN)}・${p.we?'土日祝':'平日'}`:`${esc(p.n)}のチェーン標準${x.cat==='net'?'（一般席を想定）':''}`}</span><span class="rate-meta">表示額は「${esc(x.fee.plan)}」で計算</span>${p.off&&p.we&&p.wu?'<span class="rate-caution">土日祝の加算は未確認です。</span>':''}</p><table class="fee">${rows.map(r=>`<tr><td>${esc(r[0])}</td><td class="num">${yen(r[1])}</td></tr>`).join('')}</table>
   ${x.ohs?`<details class="c-source"><summary>登録データの原文</summary><code>${esc(x.ohs)}</code></details>`:''}
-  ${p.off?`<p class="note">${Object.keys(p.all).filter(k=>k!==p.seat).map(k=>{const t=p.all[k][p.we?'we':'wd']||p.all[k].wd,q=t.p.find(z=>z[0]===3);return esc(SEAT[k])+(q?' 3時間'+yen(q[1]):' 基本'+yen(t.b))}).join('／')}　出典：快活CLUB公式サイトの料金表${p.ocr?'（画像から読み取り。ナイトパックの曜日条件は店頭で確認）':''}（${md(DBT.off)}取得）。会員料金・税込。${p.fri?'金曜・祝前日の18時以降も土日祝料金。':''}${p.wu&&p.we?'土日祝の加算は未確認。':''}</p>`:''}<p class="note">${x.cat==='net'?'ネットカフェは入店時に身分証（本人確認）が必要なことが多く、快活CLUBは会員登録が必要です。':''}空席は確認できません。着く前に電話かGoogleマップで確認を。${p.off?'':'料金は店舗で異なることがあります。'}</p>
+  ${p.off?`<p class="note">${Object.keys(p.all).filter(k=>k!==p.seat).map(k=>{const t=p.all[k][p.we?'we':'wd']||p.all[k].wd,q=t.p.find(z=>z[0]===3);return esc(seatN(x,k))+(q?' 3時間'+yen(q[1]):' 基本'+yen(t.b))}).join('／')}　出典：${esc(OFFN[x.off]||'')}公式サイトの料金表${p.ocr?'（画像から読み取り。'+(x.off==='kaikatsu'?'ナイトパックの曜日条件は店頭で確認':'モーニング等の割引プランは含めていません')+'）':''}（${md(DBT.off)}取得）。${x.off==='kaikatsu'?'会員料金・税込。':'税込。'}${p.fri?'金曜・祝前日の18時以降も'+(x.off==='dice'?'週末':'土日祝')+'料金。':''}${p.wu&&p.we?'土日祝の加算は未確認。':''}</p>`:''}<p class="note">${x.cat==='net'?'ネットカフェは入店時に身分証（本人確認）が必要なことが多く、快活CLUBは会員登録が必要です。':''}空席は確認できません。着く前に電話かGoogleマップで確認を。${p.off?'':'料金は店舗で異なることがあります。'}</p>
   <div class="c-links"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.name+(x.area?' '+x.area:''))}%20${x.lat},${x.lon}" target="_blank" rel="noopener">Googleマップで見る</a>${site?`<a href="${esc(site)}" target="_blank" rel="noopener">公式サイト</a>`:''}<button type="button" data-a="cmp" aria-pressed="${on}">${on?'比較から外す':'比較に追加'}</button><button type="button" data-a="copy">店名をコピー</button></div>`;
 }
 function stateHtml(){
@@ -1737,7 +1754,7 @@ function compare(){
   const xs=R.all.filter(x=>S.sel.has(x.id));
   const RW=[['料金',x=>x.fee.y,1,yen,'hl'],['営業',x=>x.os.t],['移動',x=>mv(x)],['@dir'],['滞在・プラン',x=>durText(x.entry)+'・'+x.fee.plan],
    ['基本30分',x=>x.p.b,1,yen],['延長10分',x=>x.p.e,1,yen],['3時間パック',x=>(x.p.p.find(p=>p[0]===3)||[])[1],1,yen],['6時間パック',x=>(x.p.p.find(p=>p[0]===6)||[])[1],1,yen],['ナイト',x=>x.p.nt?.p,1,yen],
-   ...Object.keys(FEATS).map(k=>[FEATS[k],x=>x.f[k]===1?'○':x.f[k]==='s'?'一部':'×'])];
+   ...Object.keys(FEATS).map(k=>[FEATS[k],x=>x.f[k]===1?'○':x.f[k]==='s'?'店による':'×'])];
   const dirRow=`<tr><th scope="row">出発</th>${xs.map(x=>`<td><a class="btn btn-go btn-s" href="${dirURL(x)}" target="_blank" rel="noopener" aria-label="${esc(x.name)}への${rl(x)}">${rl(x)}</a></td>`).join('')}</tr>`;
   $('cmp').innerHTML=`<table class="cmp"><thead><tr><th scope="col">項目</th>${xs.map(x=>`<th scope="col">${esc(x.name)}</th>`).join('')}</tr></thead><tbody>${RW.map(([l,f,best,fmt,cl])=>{if(l==='@dir')return dirRow;const v=xs.map(f),nums=v.filter(n=>typeof n==='number'),b=best&&nums.length>1?Math.min(...nums):null;
    return `<tr${cl?' class="hl"':''}><th scope="row">${esc(l)}</th>${v.map(n=>`<td class="${typeof n==='number'?'r num':''}${n===b?' win':''}">${esc(n==null?'—':fmt?fmt(n):n)}${n===b?'<small>最安</small>':''}</td>`).join('')}</tr>`}).join('')}</tbody></table>`;
