@@ -1328,7 +1328,7 @@ body:not(.mapmode):has(#cmpbar:not([hidden])) .main {
   <div class="ph"><h2 id="stt">設定</h2><button class="x" data-close type="button" aria-label="閉じる">×</button></div>
   <div class="pbody">
   <label class="fld">探す範囲<select id="rad"><option value="800">800m（徒歩10分）</option><option value="1500" selected>1.5km（徒歩20分）</option><option value="3000">3km</option><option value="5000">5km</option></select></label>
-  <label class="fld">徒歩1分の価値（円）<input type="number" id="tpm" inputmode="numeric" min="0" step="5" value="15"><small>「おすすめ」は 料金＋移動分×この金額（目安料金の店は不確かさを加算）が小さい順。急ぐ日は大きくすると近い店が上がります。</small></label>
+  <label class="fld">移動1分の価値（円）<input type="number" id="tpm" inputmode="numeric" min="0" step="5" value="15"><small>「おすすめ」は 料金＋移動分×この金額＋遠い店（2.5km超）への交通費の目安（目安料金の店は不確かさを加算）が小さい順。急ぐ日は大きくすると近い店が上がります。</small></label>
   <details><summary>チェーン別の料金目安を編集</summary>
    <p class="note">税込・一般席・都市部の目安です。行く店の料金表に合わせて直すと計算に反映され、この端末に保存されます。</p>
    <div class="scroll"><table class="pt" id="pt"></table></div>
@@ -1487,12 +1487,12 @@ function done(loc){S.busy=0;clearInterval(tick);S.searched={...loc};$('here').hi
 /* ---------- 計算 ---------- */
 function compute(){
   const base=baseTime(),nowMode=S.st==='now',tpm=+$('tpm').value||0,max=S.max===''?Infinity:+S.max;
-  const all=S.items.map(x=>{const d=dist(S.loc,x),far=d>2500,w=far?Math.round(10+d*1.3/1000*2):Math.max(1,Math.round(d*1.3/80)),entry=nowMode?new Date(+base+w*60e3):base,p=storeP(x,entry),mins=stayMin(entry),fe=fee(p,entry,mins);
+  const all=S.items.map(x=>{const d=dist(S.loc,x),far=d>2500,tf=fareEst(d,base),w=far?Math.round(10+d*1.3/1000*2):Math.max(1,Math.round(d*1.3/80)),entry=nowMode?new Date(+base+w*60e3):base,p=storeP(x,entry),mins=stayMin(entry),fe=fee(p,entry,mins);
     if(p.off&&p.seat!=='private'&&p.all.private){const t=p.all.private[p.we?'we':'wd']||p.all.private.wd;p.pvFee=fee({...p,b:t.b,e:t.e,p:t.p,nts:p.nts.length?t.n.map(([h,y])=>({h,p:y,from:p.nts[0].from,to:p.nts[0].to})):[]},entry,mins).y}
     let os=ohStatus(x.oh,entry,mins),src='osm';
     if(!os){src=x.oh?.bad?'bad':'none';os=p.h24===1&&!x.oh?{k:'o',t:'24時間（チェーン標準・推定）',ok:1}:p.h24===0&&(entry.getHours()>=22||entry.getHours()<7)&&!x.oh?{k:'c',t:'この時間は閉店の可能性大',ok:0,closed:1}:{k:'u',t:x.oh?.bad?'営業時間 判定不可・要確認':'営業時間不明・要確認',ok:1,unk:1};if(p.h24===1&&!x.oh)src='chain'}
     os.src=src;os.est=src!=='osm';
-    return {...x,cat:p.c,p,fee:fe,d,w,far,os,entry,mins,eff:fe.y+w*tpm+(os.ok?0:500)+(os.unk?300:0)+(src==='chain'?60:0)+(p.off?0:Math.round(fe.y*.15))+(x.area?100:0)}});
+    return {...x,cat:p.c,p,fee:fe,d,w,far,os,entry,mins,tf,eff:fe.y+tf+w*tpm+(os.ok?0:500)+(os.unk?300:0)+(src==='chain'?60:0)+(p.off?0:Math.round(fe.y*.15))+(x.area?100:0)}});
   const pass=(x,skip)=>(skip==='cat'||S.cats.includes(x.cat))&&(skip==='max'||x.fee.y<=max)&&S.req.every(r=>r===skip||x.f[r])&&(skip==='oo'||!S.openOnly||!x.os.closed);
   const vis=all.filter(x=>pass(x));
   const byEff=[...vis].sort((a,b)=>a.eff-b.eff),t1=byEff.find(x=>!x.os.closed&&x.os.ok&&x.os.src==='osm'),t2=byEff.find(x=>!x.os.closed&&x.os.ok&&x.os.src==='chain');
@@ -1502,9 +1502,12 @@ function compute(){
 }
 
 /* ---------- 表示用ヘルパー ---------- */
+// 遠い店（2.5km超）への片道交通費の概算。おすすめ順の比較にだけ使い、金額としては表示しない。
+// 23〜5時はタクシー（初乗り約500円＋道のり1kmあたり約400円）、それ以外は電車等（約200円＋1kmあたり約20円）。道のりは直線×1.3。
+const fareEst=(d,t)=>{if(d<=2500)return 0;const km=d*1.3/1000,h=t.getHours();return Math.round(h>=23||h<5?500+400*Math.max(0,km-1):200+20*km)};
 const noTrain=x=>{const h=(x.entry||new Date()).getHours();return h>=23||h<5};
 const dirURL=x=>`https://www.google.com/maps/dir/?api=1${S.loc.mode==='geo'?'':`&origin=${S.loc.lat},${S.loc.lon}`}&destination=${x.lat},${x.lon}&travelmode=${x.far?(noTrain(x)?'driving':'transit'):'walking'}`;
-const mv=x=>x.far?`${(x.d/1000).toFixed(1)}km・${noTrain(x)?'終電後はタクシー等で':'電車等（所要は乗換案内で）'}`:`徒歩${x.w}分・${x.d<1000?Math.round(x.d/10)*10+'m':(x.d/1000).toFixed(1)+'km'}`;
+const mv=x=>x.far?`${(x.d/1000).toFixed(1)}km・${noTrain(x)?`タクシー約${yen(Math.round(x.tf/100)*100)}（推定）`:'電車等（所要は乗換案内で）'}`:`徒歩${x.w}分・${x.d<1000?Math.round(x.d/10)*10+'m':(x.d/1000).toFixed(1)+'km'}`;
 const rl=x=>x.far?(noTrain(x)?'車ルート':'電車ルート'):'ルート';
 const md=t=>{const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()};
 const ago=t=>{const m=Math.round((Date.now()-t)/60e3);return m<1?'たった今':m<60?m+'分前':clock(new Date(t))};
@@ -1516,7 +1519,7 @@ function stShort(os){if(os.closed)return ['c','時間外'];if(os.k==='s')return 
 function featHtml(f,lim){const ks=Object.keys(FEATS).filter(k=>f[k]).sort((a,b)=>(f[a]===1?0:1)-(f[b]===1?0:1));return ks.slice(0,lim||9).map(k=>`<li class="${f[k]==='s'?'part':''}">${FEATS[k]}${f[k]==='s'?'<small>店による</small>':''}</li>`).join('')}
 let R=null;
 const ohJa=s=>/^24\/7$/.test(s.trim())?'24時間営業':s.replace(/Mo-Fr/g,'平日').replace(/Sa,Su,PH|Sa-Su,PH/g,'土日祝').replace(/Sa,Su|Sa-Su/g,'土日').replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH)\b/g,d=>({Mo:'月',Tu:'火',We:'水',Th:'木',Fr:'金',Sa:'土',Su:'日',PH:'祝'})[d]).replace(/(\d{1,2}):(\d{2})/g,(m,h,mi)=>(+h)+':'+mi).replace(/(\d)-(\d)/g,'$1〜$2').replace(/([月火水木金土日祝])-([月火水木金土日祝])/g,'$1〜$2').replace(/\s*;\s*/g,'／').replace(/\boff\b|\bclosed\b/gi,'休み').replace(/,/g,'・').replace(/月〜日/g,'毎日');
-const pk2=x=>R&&x===R.pick?`<p class="note">おすすめの理由：${R.tier===1?'登録された営業時間で滞在中も営業':'24時間チェーン（営業は推定）'}で、料金＋移動時間が最も小さい店です。${x.p.off?'':'料金は目安です。'}</p>`:'';
+const pk2=x=>R&&x===R.pick?`<p class="note">おすすめの理由：${R.tier===1?'登録された営業時間で滞在中も営業':'24時間チェーン（営業は推定）'}で、料金＋移動時間${x.tf?'＋交通費の目安':''}が最も小さい店です。${x.p.off?'':'料金は目安です。'}</p>`:'';
 
 /* ---------- 描画 ---------- */
 function render(){
@@ -1556,6 +1559,8 @@ function card(x,o={}){
   ${op&&!o.compact?`<div class="c-more">${detail(x,on)}</div>`:''}
   </article>`;
 }
+const REPO='https://github.com/satoshi6473-eng/imasugu-koshitsu-navi';
+const repURL=x=>{const p=x.p,t=`情報の誤り：${x.name}${x.area?'（'+x.area+'）':''}`,b=[`店名：${x.name}${x.area?' '+x.area:''}`,`店ID：${x.id||''}`,`表示していた内容：営業時間「${x.ohs?ohJa(x.ohs):'未登録'}」／料金「${x.fee.plan} ${yen(x.fee.y)}（${p.off?'公式料金':'目安'}）」`,'','■ 違っていた点（どれが・どう違うか）：','','■ 正しい情報と、その確認元（店頭・公式サイトのURLなど）：','','※ 氏名・連絡先などの個人情報は書かないでください。'].join('\n');return `${REPO}/issues/new?title=${encodeURIComponent(t)}&body=${encodeURIComponent(b)}`};
 function detail(x,on){
   const p=x.p,rows=[['基本'+(p.bt||30)+'分',p.b],['延長10分',p.e],...p.p.map(([h,y])=>[h+'時間パック',y]),...(p.nts||(p.nt?[p.nt]:[])).map(n=>['ナイト'+n.h+'時間（'+n.from+'〜'+n.to+'時入店）',n.p])];
   const site=/^https?:/.test(x.web)?x.web:p.u||'',src={osm:'OpenStreetMapの営業時間',chain:'チェーン標準からの推定',none:'未登録',bad:'判定できない書式'}[x.os.src];
@@ -1563,7 +1568,7 @@ function detail(x,on){
   <p class="sub-h rate-heading"><span class="rate-heading-top"><span>料金表</span><span class="rate-badge${p.off?' is-official':''}">${p.off?'公式料金':'目安（推定）'}</span></span><span class="rate-basis">${p.off?`対象：${esc(p.seatN)}・${p.we?'土日祝':'平日'}`:`${esc(p.n)}のチェーン標準${x.cat==='net'?'（一般席を想定）':''}`}</span><span class="rate-meta">表示額は「${esc(x.fee.plan)}」で計算</span>${p.off&&p.we&&p.wu?'<span class="rate-caution">土日祝の加算は未確認です。</span>':''}</p><table class="fee">${rows.map(r=>`<tr><td>${esc(r[0])}</td><td class="num">${yen(r[1])}</td></tr>`).join('')}</table>
   ${x.ohs?`<details class="c-source"><summary>登録データの原文</summary><code>${esc(x.ohs)}</code></details>`:''}
   ${p.off?`<p class="note">${Object.keys(p.all).filter(k=>k!==p.seat).map(k=>{const t=p.all[k][p.we?'we':'wd']||p.all[k].wd,q=t.p.find(z=>z[0]===3);return esc(seatN(x,k))+(q?' 3時間'+yen(q[1]):' 基本'+yen(t.b))}).join('／')}　出典：${esc(OFFN[x.off]||'')}公式サイトの料金表${p.ocr?'（画像から読み取り。'+(x.off==='kaikatsu'?'ナイトパックの曜日条件は店頭で確認':'モーニング等の割引プランは含めていません')+'）':''}（${md(DBT.off)}取得）。${x.off==='kaikatsu'?'会員料金・税込。':'税込。'}${p.fri?'金曜・祝前日の18時以降も'+(x.off==='dice'?'週末':'土日祝')+'料金。':''}${p.wu&&p.we?'土日祝の加算は未確認。':''}</p>`:''}<p class="note">${x.cat==='net'?'ネットカフェは入店時に身分証（本人確認）が必要なことが多く、快活CLUBは会員登録が必要です。':''}空席は確認できません。着く前に電話かGoogleマップで確認を。${p.off?'':'料金は店舗で異なることがあります。'}</p>
-  <div class="c-links"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.name+(x.area?' '+x.area:''))}%20${x.lat},${x.lon}" target="_blank" rel="noopener">Googleマップで見る</a>${site?`<a href="${esc(site)}" target="_blank" rel="noopener">公式サイト</a>`:''}<button type="button" data-a="cmp" aria-pressed="${on}">${on?'比較から外す':'比較に追加'}</button><button type="button" data-a="copy">店名をコピー</button></div>`;
+  <div class="c-links"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.name+(x.area?' '+x.area:''))}%20${x.lat},${x.lon}" target="_blank" rel="noopener">Googleマップで見る</a>${site?`<a href="${esc(site)}" target="_blank" rel="noopener">公式サイト</a>`:''}<button type="button" data-a="cmp" aria-pressed="${on}">${on?'比較から外す':'比較に追加'}</button><button type="button" data-a="copy">店名をコピー</button><a class="c-report" href="${repURL(x)}" target="_blank" rel="noopener">情報が違うときは報告</a></div>`;
 }
 function stateHtml(){
   if(!S.loc){
