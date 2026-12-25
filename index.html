@@ -1259,6 +1259,16 @@ body:not(.mapmode):has(#cmpbar:not([hidden])) .main {
 .rate-pv{display:block;font-size:.8125rem;font-weight:700;color:var(--ink)}
 .cat{font-size:.75rem}
 .c-acts{gap:10px}
+
+/* v11：目安料金は「約」＋控えめ、320pxで上部ボタンを折り返さない、操作行 */
+.c-price b.is-est{font-weight:600;color:var(--muted)}
+.c-price .est-pre{font-size:.62em;font-weight:700;margin-inline-end:1px;letter-spacing:0}
+.rate-badge.is-official::before{content:"✓ "}
+.pin.est{font-weight:600}
+/* ボタンが4つ（ルート・予約・電話・詳細）のときは、ルートを1段目の全幅、残りを2段目に均等配置 */
+@media (max-width:400px){.c-acts{flex-wrap:wrap}.c-acts>.btn:first-child:nth-last-child(4){flex:1 1 100%}.c-acts>.btn:first-child:nth-last-child(4)~.btn{flex:1 1 0;min-width:44px}}
+.hd .chips .chip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media (max-width:360px){.hd .chips{grid-template-columns:1.45fr 1fr .8fr}.hd .chips .chip{font-size:.75rem;padding-inline:6px;gap:0}.hd .chips .chip .ic{display:none}}
 </style>
 </head>
 <body>
@@ -1502,7 +1512,10 @@ function compute(){
   const byEff=[...vis].sort((a,b)=>a.eff-b.eff),t1=byEff.find(x=>!x.os.closed&&x.os.ok&&x.os.src==='osm'),t2=byEff.find(x=>!x.os.closed&&x.os.ok&&x.os.src==='chain');
   const tier=x=>x.os.closed?3:!x.os.ok?2:x.os.src==='osm'?0:x.os.src==='chain'?1:2;
   vis.sort((a,b)=>S.sort==='yen'?a.fee.y-b.fee.y:S.sort==='dist'?a.d-b.d:tier(a)-tier(b)||a.eff-b.eff);
-  return {all,vis,pick:t1||t2||null,tier:t1?1:t2?2:0,pass,base,nowMode};
+  /* 一番の候補が目安料金・支店不明なら、差が小さい（15%＋150円以内）公式料金の店を優先する：実際の料金がずれるリスクを避ける */
+  let pick=t1||t2||null,prefOff=false;
+  if(pick&&(!pick.p.off||pick.area)){const alt=byEff.find(x=>!x.os.closed&&x.os.ok&&(x.os.src==='osm'||x.os.src==='chain')&&x.p.off&&!x.area&&x.eff<=pick.eff*1.15+150);if(alt){pick=alt;prefOff=true}}
+  return {all,vis,pick,tier:!pick?0:pick.os.src==='osm'?1:2,prefOff,pass,base,nowMode};
 }
 
 /* ---------- 表示用ヘルパー ---------- */
@@ -1523,7 +1536,7 @@ function stShort(os){if(os.closed)return ['c','時間外'];if(os.k==='s')return 
 function featHtml(f,lim){const ks=Object.keys(FEATS).filter(k=>f[k]).sort((a,b)=>(f[a]===1?0:1)-(f[b]===1?0:1));return ks.slice(0,lim||9).map(k=>`<li class="${f[k]==='s'?'part':''}">${FEATS[k]}${f[k]==='s'?'<small>店による</small>':''}</li>`).join('')}
 let R=null;
 const ohJa=s=>/^24\/7$/.test(s.trim())?'24時間営業':s.replace(/Mo-Fr/g,'平日').replace(/Sa,Su,PH|Sa-Su,PH/g,'土日祝').replace(/Sa,Su|Sa-Su/g,'土日').replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH)\b/g,d=>({Mo:'月',Tu:'火',We:'水',Th:'木',Fr:'金',Sa:'土',Su:'日',PH:'祝'})[d]).replace(/(\d{1,2}):(\d{2})/g,(m,h,mi)=>(+h)+':'+mi).replace(/(\d)-(\d)/g,'$1〜$2').replace(/([月火水木金土日祝])-([月火水木金土日祝])/g,'$1〜$2').replace(/\s*;\s*/g,'／').replace(/\boff\b|\bclosed\b/gi,'休み').replace(/,/g,'・').replace(/月〜日/g,'毎日');
-const pk2=x=>R&&x===R.pick?`<p class="note">おすすめの理由：${R.tier===1?'登録された営業時間で滞在中も営業':'24時間チェーン（営業は推定）'}で、料金＋移動時間${x.tf?'＋交通費の目安':''}が最も小さい店です。${x.p.off?'':'料金は目安です。'}</p>`:'';
+const pk2=x=>R&&x===R.pick?`<p class="note">おすすめの理由：${R.tier===1?'登録された営業時間で滞在中も営業':'24時間チェーン（営業は推定）'}で、料金＋移動時間${x.tf?'＋交通費の目安':''}が${R.prefOff?'小さく、料金が公式料金表で確かな':'最も小さい'}店です。${x.p.off?'':'料金は目安です。'}</p>`:'';
 
 /* ---------- 描画 ---------- */
 function render(){
@@ -1537,7 +1550,7 @@ function renderHead(){
   const base=baseTime();
   $('durb').innerHTML=`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>${S.st==='now'?'今すぐ':esc(clock(base))+'入店'}・${esc(durText(base).replace('（自動）',''))}`;
   const allC=S.cats.length===Object.keys(CATS).length;
-  $('catb').innerHTML=`種類：${allC?'すべて':S.cats.map(k=>CATS[k][0]).join('・')}`;$('catb').dataset.active=!allC;
+  $('catb').innerHTML=`${allC?'種類：すべて':S.cats.map(k=>CATS[k][0]).join('・')}`;$('catb').dataset.active=!allC;
   $('catchips').innerHTML=`<button type="button" data-cat="all" aria-pressed="${allC}">すべて</button>`+Object.entries(CATS).map(([k,[n]])=>`<button type="button" data-cat="${k}" aria-pressed="${!allC&&S.cats.includes(k)}">${n}</button>`).join('');
   const n=S.req.length+(S.max!==''?1:0)+(S.openOnly?0:1);
   $('filb').innerHTML=`絞り込み${n?`<b class="badge-n">${n}</b>`:''}`;$('filb').dataset.active=n>0;
@@ -1554,7 +1567,7 @@ function card(x,o={}){
       <h3 class="c-name">${esc(x.name)}${x.area?`<span class="c-area">所在地の目安：${esc(x.area)}付近（支店名は未登録）</span>`:''}</h3>
       <p class="c-meta">${esc(mv(x))}</p>
     </div>
-    <div class="c-price rate-card"><span class="rate-badge${x.p.off?' is-official':''}">${x.p.off?'公式料金':'目安'}</span><b class="num">${yen(x.fee.y)}</b><small class="rate-meta">${esc(durText(x.entry).replace('（自動）',''))}${x.p.off?'・<wbr>'+esc(x.p.seatN)+(x.p.flatRate?'':'・<wbr>'+(x.p.we?'土日祝':'平日')):x.cat==='net'?'・<wbr>一般席':''}</small>${x.p.pvFee?`<small class="rate-pv">${esc(seatN(x,'private'))} ${yen(x.p.pvFee)}</small>`:''}</div>
+    <div class="c-price rate-card"><span class="rate-badge${x.p.off?' is-official':''}">${x.p.off?'公式料金':'目安'}</span><b class="num${x.p.off?'':' is-est'}">${x.p.off?'':'<span class="est-pre">約</span>'}${yen(x.fee.y)}</b><small class="rate-meta">${esc(durText(x.entry).replace('（自動）',''))}${x.p.off?'・<wbr>'+esc(x.p.seatN)+(x.p.flatRate?'':'・<wbr>'+(x.p.we?'土日祝':'平日')):x.cat==='net'?'・<wbr>一般席':''}</small>${x.p.pvFee?`<small class="rate-pv">${esc(seatN(x,'private'))} ${yen(x.p.pvFee)}</small>`:''}</div>
   </div>
   <p class="c-hours">${esc(x.os.t)}${x.os.close&&!x.os.ok?`<b>${esc(x.os.closeT)}閉店・${esc(durText(x.entry).replace('（自動）',''))}は滞在できません</b>`:''}</p>
   ${o.compact?'<p class="c-trust">空席は未確認です。</p>':''}
@@ -1642,7 +1655,7 @@ function markers(){if(!map||!layer)return;layer.clearLayers();if(!R)return;
   const {vis,pick}=R,boxes=[],ord=[...vis].sort((a,b)=>(b.id===S.cur)-(a.id===S.cur)||(b===pick)-(a===pick)||a.eff-b.eff);
   for(const x of ord){const pt=map.latLngToContainerPoint([x.lat,x.lon]),g=boxes.find(q=>Math.abs(q.pt.x-pt.x)<70&&Math.abs(q.pt.y-pt.y)<34);if(g){g.n.push(x);continue}boxes.push({pt,x,n:[]})}
   for(const {x,n} of boxes){const cls=(x===pick?' pk':'')+(x.os.closed?' x':'')+(S.cur===x.id?' sel':'');
-   L.marker([x.lat,x.lon],{icon:L.divIcon({html:`<span class="pin num cat-${x.cat}${cls}">${yen(x.fee.y)}${n.length?`<b>ほか${n.length}</b>`:''}</span>`,iconSize:[0,0]}),zIndexOffset:S.cur===x.id?2000:x===pick?1000:0,title:x.name+(n.length?` ほか${n.length}件`:''),keyboard:true})
+   L.marker([x.lat,x.lon],{icon:L.divIcon({html:`<span class="pin num cat-${x.cat}${cls}${x.p.off?'':' est'}">${x.p.off?'':'約'}${yen(x.fee.y)}${n.length?`<b>ほか${n.length}</b>`:''}</span>`,iconSize:[0,0]}),zIndexOffset:S.cur===x.id?2000:x===pick?1000:0,title:x.name+(n.length?` ほか${n.length}件`:''),keyboard:true})
     .on('click',()=>{if(n.length&&map.getZoom()<18){map.fitBounds(L.latLngBounds([x,...n].map(v=>[v.lat,v.lon])),{paddingTopLeft:[40,(isPC()?0:$('hd').offsetHeight)+60],paddingBottomRight:[40,40],maxZoom:18});return}S.cur=S.msel=x.id;S.open=null;renderMcard();markers();if(isPC())$('c_'+x.id)?.scrollIntoView({block:'nearest',behavior:'smooth'})}).addTo(layer)}}
 
 /* ---------- 位置 ---------- */
